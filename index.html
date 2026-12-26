@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StepBeat — Motion Pedometer & Cadence Coach | Kadam ginno, beat pakdo</title>
+<meta name="description" content="StepBeat turns your phone motion sensor into a pedometer: live step detection, cadence, distance, calories, goal ring, splits, metronome coach and 7-day history. Simulation mode included, nothing uploaded.">
+<meta property="og:title" content="StepBeat — Motion Pedometer & Cadence Coach">
+<meta property="og:description" content="Kadam ginno, beat pakdo. Real motion-sensor step counting, cadence metronome, splits and daily goal — in your browser.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#9e2b1e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%239e2b1e'/%3E%3Cellipse cx='24' cy='22' rx='9' ry='14' fill='%23fff7ea' transform='rotate(-18 24 22)'/%3E%3Cellipse cx='42' cy='44' rx='9' ry='14' fill='%23ffd166' transform='rotate(-18 42 44)'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#" aria-label="StepBeat home"><span class="brand-mark" aria-hidden="true">👣</span><span>STEP<em>BEAT</em></span></a>
+  <span class="bib">BIB No. 73 · LANE 3</span>
+  <span class="sensor-pill" id="sensorPill"><i></i><span id="sensorText">Sensor ready</span></span>
+</header>
+
+<main>
+  <!-- HERO: running track -->
+  <section class="track" aria-label="Step counter">
+    <div class="lane-lines" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    <div class="track-inner">
+      <p class="kicker">MOTION PEDOMETER · CADENCE COACH</p>
+      <h1>Kadam ginno,<br><span>beat pakdo.</span></h1>
+      <p class="lede">Phone jeb mein rakho aur chalo — StepBeat motion sensor ke har jhatke se asli kadam pehchanta hai. Sensor nahi? Simulation se poora workout try karo.</p>
+
+      <div class="bib-card" id="bibCard">
+        <div class="bib-head"><span>STEPBEAT 10K</span><span id="todayLabel">Aaj</span></div>
+        <div class="ring-wrap">
+          <svg class="ring" viewBox="0 0 220 220" role="img" aria-label="Daily goal progress ring">
+            <circle class="ring-bg" cx="110" cy="110" r="96"></circle>
+            <circle class="ring-fg" id="ringFg" cx="110" cy="110" r="96"></circle>
+          </svg>
+          <div class="ring-centre">
+            <strong id="stepCount">0</strong>
+            <span>kadam · steps</span>
+            <b id="goalPct">0% of 10,000</b>
+          </div>
+          <span class="foot foot-l" id="footL" aria-hidden="true">👟</span>
+          <span class="foot foot-r" id="footR" aria-hidden="true">👟</span>
+        </div>
+        <div class="bib-stats">
+          <div><b id="statKm">0.00</b><span>km</span></div>
+          <div><b id="statKcal">0</b><span>kcal</span></div>
+          <div><b id="statCadence">—</b><span>kadam/min</span></div>
+          <div><b id="statTime">0:00</b><span>active</span></div>
+        </div>
+        <p class="milestone" id="milestone" aria-live="polite">Pehla kadam hi race shuru karta hai 🏁</p>
+      </div>
+
+      <div class="controls">
+        <button class="btn btn-go" id="sensorBtn" type="button">▶ Sensor se counting shuru karo</button>
+        <div class="controls-row">
+          <button class="btn btn-ghost" id="pauseBtn" type="button" disabled>⏸ Pause</button>
+          <button class="btn btn-ghost" id="tapBtn" type="button">👣 Tap = 1 kadam</button>
+          <button class="btn btn-ghost" id="resetBtn" type="button">↺ Reset</button>
+        </div>
+        <p class="hint" id="sensorHint">Sensor permission sirf tumhare tap pe maangenge. Motion data browser ke bahar kahin nahi jaata.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- LIVE SIGNAL -->
+  <section class="panel signal-panel reveal" aria-label="Live motion signal">
+    <div class="panel-head"><h2>📈 Live motion signal</h2><span class="tag" id="signalTag">simulation ready</span></div>
+    <canvas id="signalCanvas" width="720" height="180" aria-label="Acceleration graph"></canvas>
+    <div class="signal-legend"><span><i class="sw sw-line"></i>acceleration (m/s²)</span><span><i class="sw sw-thr"></i>step threshold</span><span id="peakReadout">peak —</span></div>
+    <div class="sim-row" role="group" aria-label="Simulation">
+      <button class="chip" type="button" data-sim="90">🚶 Slow walk · 90/min</button>
+      <button class="chip" type="button" data-sim="115">🚶‍♂️ Brisk walk · 115/min</button>
+      <button class="chip" type="button" data-sim="160">🏃 Run · 160/min</button>
+      <button class="chip chip-stop" type="button" id="simStop" disabled>■ Simulation band karo</button>
+    </div>
+    <label class="slider-row">Sensitivity <input type="range" id="sensRange" min="8" max="22" step="1" value="13" aria-label="Step detection sensitivity"> <b id="sensLabel">Medium</b></label>
+    <p class="note">Detector: acceleration magnitude pe peak + threshold cross + 280&nbsp;ms refractory window, taaki ek kadam do baar na gina jaaye. Formula neeche khula hai.</p>
+  </section>
+
+  <!-- COACH -->
+  <section class="grid2">
+    <article class="panel reveal" aria-label="Cadence metronome">
+      <div class="panel-head"><h2>🎵 Cadence metronome</h2><span class="tag">coach</span></div>
+      <div class="metro">
+        <button class="metro-btn" id="metroMinus" type="button" aria-label="Slower">−</button>
+        <div class="metro-num"><strong id="metroBpm">115</strong><span>beats / min</span></div>
+        <button class="metro-btn" id="metroPlus" type="button" aria-label="Faster">+</button>
+      </div>
+      <div class="metro-dots" id="metroDots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="preset-row">
+        <button class="chip" type="button" data-bpm="90">Stroll 90</button>
+        <button class="chip" type="button" data-bpm="115">Brisk 115</button>
+        <button class="chip" type="button" data-bpm="140">Jog 140</button>
+        <button class="chip" type="button" data-bpm="170">Race 170</button>
+      </div>
+      <button class="btn btn-dark" id="metroBtn" type="button">▶ Beat chalao</button>
+      <p class="note">Har beat pe ek kadam. Apni cadence ko beat se milao — ghutne khush, speed pakki.</p>
+    </article>
+
+    <article class="panel reveal" aria-label="Your body settings">
+      <div class="panel-head"><h2>🧍 Tumhaara hisaab</h2><span class="tag">saved on device</span></div>
+      <label class="field">Height (cm) <input type="number" id="heightIn" min="120" max="220" value="170" inputmode="numeric"></label>
+      <label class="field">Weight (kg) <input type="number" id="weightIn" min="35" max="180" value="68" inputmode="numeric"></label>
+      <label class="field">Daily goal (steps) <input type="number" id="goalIn" min="1000" max="50000" step="500" value="10000" inputmode="numeric"></label>
+      <div class="formula" id="formulaBox"></div>
+      <p class="note">Distance = steps × stride (height ka 41.4%). Calories ≈ weight × distance × 0.75. Estimate hai, medical advice nahi.</p>
+    </article>
+  </section>
+
+  <!-- SPLITS + HISTORY -->
+  <section class="grid2">
+    <article class="panel reveal" aria-label="Splits">
+      <div class="panel-head"><h2>🏁 500-step splits</h2><span class="tag" id="splitTag">0 splits</span></div>
+      <ol class="splits" id="splitList"></ol>
+      <p class="empty" id="splitEmpty">Abhi koi split nahi. 500 kadam poore karo, pehla split yahin stamp hoga.</p>
+    </article>
+
+    <article class="panel reveal" aria-label="Seven day history">
+      <div class="panel-head"><h2>📅 Pichhle 7 din</h2><span class="tag" id="streakTag">streak 0 din</span></div>
+      <div class="week" id="weekChart" role="img" aria-label="Bar chart of steps for the last seven days"></div>
+      <div class="week-labels" id="weekLabels"></div>
+      <div class="history-actions">
+        <button class="btn btn-dark" id="copyBtn" type="button">📋 Summary copy karo</button>
+        <button class="btn btn-ghost-dark" id="demoBtn" type="button">Sample week bharo</button>
+      </div>
+      <p class="note" id="historyNote">Aaj ke kadam apne aap save hote hain (localStorage). Sample week sirf demo ke liye hai, labelled.</p>
+    </article>
+  </section>
+
+  <section class="panel how reveal" aria-label="How step detection works">
+    <h2>🔬 Detector kaise kaam karta hai?</h2>
+    <div class="how-grid">
+      <div><b>1 · Signal</b><p>Phone ka accelerometer har pal x/y/z acceleration deta hai. Hum magnitude √(x²+y²+z²) nikaalte hain — phone kisi bhi direction mein ho, kadam ka jhatka dikhega.</p></div>
+      <div><b>2 · Peak</b><p>Jab magnitude threshold (default 13 m/s², gravity 9.8 ke upar) cross karke wapas neeche aati hai, woh ek kadam hai.</p></div>
+      <div><b>3 · Refractory</b><p>Do kadmon ke beech kam se kam 280 ms ka gap — ek hi jhatka do baar count nahi hota. Sensitivity slider se threshold badlo.</p></div>
+      <div><b>4 · Privacy</b><p>Sab kuch isi page mein calculate hota hai. Koi server, koi upload, koi account nahi.</p></div>
+    </div>
+  </section>
+
+  <footer>
+    <p><strong>StepBeat</strong> · Project #73 · Built by <a href="https://siddhesh3586.github.io/">Siddhesh Mahadik</a> · Motion sensor needs your tap + a phone in hand/pocket; desktop pe simulation chalao.</p>
+  </footer>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="app.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script defer src="gsap-enhance.js"></script>
+</body>
+</html>
